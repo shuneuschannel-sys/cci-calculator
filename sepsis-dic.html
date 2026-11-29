@@ -17,8 +17,8 @@
    LAYOUT laptop: sheet left, result right (sticky). phone: header, tabs, sheet, fixed result bar */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#071226);
---band:light-dark(#0b3a91,#0a2a6b);
---band2:light-dark(#1557d6,#123f9e);
+--band:light-dark(#002060,#001a4f);
+--band2:light-dark(#00307f,#002566);
 --ink:light-dark(#0d1b33,#e6eeff);
 --mute:light-dark(#53627d,#9fb1d3);
 --line:light-dark(#d6e1f3,#1e3560);
@@ -44,13 +44,13 @@ h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;font-
 .lead{color:#cfe0ff;font-size:15px;margin-top:6px}
 .lang{display:flex;background:rgba(255,255,255,.14);border-radius:999px;padding:3px}
 .lang button{border:0;background:none;color:#fff;font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:38px}
-.lang button.on{background:#fff;color:#0b3a91}
+.lang button.on{background:#fff;color:#002060}
 nav{position:sticky;top:0;z-index:20;background:var(--band);box-shadow:0 1px 0 rgba(255,255,255,.08)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:0 0 auto;border:1px solid rgba(255,255,255,.25);background:none;color:#e4edff;font:600 15px Inter,"IBM Plex Sans JP",sans-serif;padding:9px 16px;border-radius:999px;cursor:pointer;min-height:42px;white-space:nowrap}
 .tabs button:hover{background:rgba(255,255,255,.1)}
-.tabs button.on{background:#fff;color:#0b3a91;border-color:#fff}
+.tabs button.on{background:#fff;color:#002060;border-color:#fff}
 main{padding-block:24px 120px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
 .sheet h2{font-size:26px;letter-spacing:-.01em;line-height:1.2}
