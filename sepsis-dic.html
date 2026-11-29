@@ -148,7 +148,7 @@ const UI={
  pts:J('点','pts'),score:J('合計','Total'),reset:J('リセット','Reset'),more:J('詳細','Details'),less:J('閉じる','Close'),
  foot:J('本アプリは診療判断の補助です。投与にあたっては最新の添付文書と施設の基準を必ず確認してください。','For clinical decision support only. Always confirm against the current package insert and local protocols.')
 };
-const TABS=[['qsofa','qSOFA'],['sofa','SOFA'],['sic','SIC'],['isth','ISTH'],['jaam','JAAM-2'],['tx',J('rTM・AT 投与','rTM / AT dosing')],['ev',J('エビデンス','Evidence')]];
+const TABS=[['qsofa','qSOFA'],['sofa','SOFA'],['gcs','GCS'],['sic','SIC'],['isth','ISTH'],['jaam','JAAM-2'],['tx',J('rTM・AT 投与','rTM / AT dosing')],['ev',J('エビデンス','Evidence')]];
 const o=(t,p)=>({t,p});
 const S={
 qsofa:{max:3,name:'qSOFA',desc:J('Sepsis-3 で提唱されたベッドサイドのスクリーニング。3項目中2項目以上で陽性。','Bedside screen from Sepsis-3. Positive with 2 or more of 3 items.'),
@@ -164,6 +164,11 @@ sofa:{max:24,name:'SOFA',desc:J('6臓器を0〜4点で評価。感染症が疑�
   {id:'cv',n:J('循環','Cardiovascular'),u:'µg/kg/min',o:[o('MAP ≥ 70',0),o('MAP < 70',1),o(J('DOA ≤ 5 または DOB','DOA ≤ 5 or any DOB'),2),o(J('DOA > 5 / Ad ≤ 0.1 / NA ≤ 0.1','DOA > 5 / Epi ≤ 0.1 / NE ≤ 0.1'),3),o(J('DOA > 15 / Ad > 0.1 / NA > 0.1','DOA > 15 / Epi > 0.1 / NE > 0.1'),4)]},
   {id:'cns',n:J('中枢神経','CNS'),u:'GCS',o:[o('15',0),o('13-14',1),o('10-12',2),o('6-9',3),o('< 6',4)]},
   {id:'renal',n:J('腎','Renal'),u:J('Cr mg/dL または尿量','Cr mg/dL or urine output'),o:[o('< 1.2',0),o('1.2-1.9',1),o('2.0-3.4',2),o(J('3.5-4.9 / 尿量 < 500 mL/日','3.5-4.9 / UO < 500 mL/d'),3),o(J('≥ 5.0 / 尿量 < 200 mL/日','≥ 5.0 / UO < 200 mL/d'),4)]}]},
+gcs:{max:15,name:'GCS',desc:J('Glasgow Coma Scale。開眼（E）・発語（V）・運動（M）の最良反応を合計する（3〜15点）。8点以下は重症で、気道確保を検討する目安。','Glasgow Coma Scale. Sum of best eye (E), verbal (V) and motor (M) responses, 3 to 15. A score of 8 or less is severe and prompts airway assessment.'),
+ items:[
+  {id:'e',n:J('開眼 E','Eye opening E'),u:'',o:[o(J('自発的に開眼','Spontaneous'),4),o(J('呼びかけで開眼','To voice'),3),o(J('痛み刺激で開眼','To pain'),2),o(J('開眼しない','None'),1)]},
+  {id:'v',n:J('発語 V','Verbal V'),u:'',o:[o(J('見当識あり','Oriented'),5),o(J('混乱した会話','Confused'),4),o(J('不適当な言葉','Inappropriate words'),3),o(J('理解不能な音声','Incomprehensible sounds'),2),o(J('発語なし','None'),1),o(J('挿管・気切（VT）','Intubated (VT)'),1)],note:J('挿管中は V を評価できないため「VT」と記録し、計算上は1点として扱う。','When intubated, record V as "T". It is counted as 1 here.')},
+  {id:'m',n:J('運動 M','Motor M'),u:'',o:[o(J('命令に従う','Obeys commands'),6),o(J('疼痛部位に手をもってくる','Localises pain'),5),o(J('逃避屈曲','Normal flexion / withdrawal'),4),o(J('異常屈曲（除皮質硬直）','Abnormal flexion (decorticate)'),3),o(J('伸展（除脳硬直）','Extension (decerebrate)'),2),o(J('動かない','None'),1)]}]},
 sic:{max:6,name:'SIC',desc:J('Sepsis-induced coagulopathy（ISTH, Iba 2017）。合計4点以上、かつ血小板＋PT-INRが2点を超えるとSIC。抗凝固療法の対象を早く拾う目的で作られた基準。','Sepsis-induced coagulopathy (ISTH, Iba 2017). SIC when total ≥ 4 and platelet + PT-INR > 2.'),
  items:[
   {id:'plt',n:J('血小板数','Platelet count'),u:'×10³/µL',o:[o('≥ 150',0),o('100-149',1),o('< 100',2)]},
@@ -193,6 +198,9 @@ const EV=[
  {tag:'SOFA',t:J('SOFA スコアの原著（1996）','The original SOFA score (1996)'),
   p:J('ESICM の会議で作られた臓器障害の記述スコア。6臓器を0〜4点で評価し、経時的な変化を追うことを目的とした。','A consensus score from ESICM to describe organ dysfunction over time, six organs scored 0 to 4.'),
   c:'Vincent JL, et al. Intensive Care Med. 1996;22:707-710.',u:'https://doi.org/10.1007/BF01709751'},
+ {tag:'GCS',t:J('Glasgow Coma Scale の原著（1974）','The Glasgow Coma Scale (1974)'),
+  p:J('頭部外傷などで意識障害の程度を記録するために作られた。開眼・発語・運動の3要素を別々に記録することで、観察者が変わっても再現しやすいことを狙った。現在の合計点（3〜15点）の形は後年に定着したもの。','Designed to record the depth of impaired consciousness with three separately recorded responses, for reliability across observers. The 3 to 15 total came into use later.'),
+  c:'Teasdale G, Jennett B. Lancet. 1974;2:81-84.',u:'https://pubmed.ncbi.nlm.nih.gov/4136544/'},
  {tag:'ISTH',t:J('ISTH overt DIC 診断基準（2001）','ISTH overt DIC score (2001)'),
   p:J('血小板数、フィブリン関連マーカー、PT延長、フィブリノゲンの4項目。5点以上を overt DIC とする。特異度が高い一方、敗血症では診断時点ですでに進行していることが多く、早期介入には向きにくい。','Four items, overt DIC at ≥ 5. Highly specific but often positive only late in sepsis.'),
   c:'Taylor FB Jr, et al. Thromb Haemost. 2001;86:1327-1330.',u:'https://pubmed.ncbi.nlm.nih.gov/11816725/'},
@@ -238,6 +246,7 @@ function calc(k){
 function verdict(k){
  const r=calc(k),s=r.s,L=st.lang==='ja';
  if(k==='qsofa')return s>=2?['bad',J('qSOFA 陽性','qSOFA positive'),J('敗血症を疑い、乳酸値と SOFA で臓器障害を評価する。','Suspect sepsis. Check lactate and assess SOFA.')]:['ok',J('qSOFA 陰性','qSOFA negative'),J('陰性でも敗血症は否定できない。臨床像で判断する。','A negative qSOFA does not rule out sepsis.')];
+ if(k==='gcs')return s>=15?['ok',J('意識清明','Normal'),J('E4V5M6。','E4V5M6.')]:s>=13?['ok',J('軽症（13〜14）','Mild (13-14)'),J('qSOFA の意識変容に該当。','Counts as altered mentation in qSOFA.')]:s>=9?['warn',J('中等症（9〜12）','Moderate (9-12)'),J('経時的に再評価し、原因を検索する。','Reassess often and look for the cause.')]:['bad',J('重症（8以下）','Severe (≤ 8)'),J('気道確保の必要性を評価する。','Assess the need for airway protection.')];
  if(k==='sofa'){const d=s-st.base;return d>=2?['bad',J('ΔSOFA +'+d+' 敗血症','ΔSOFA +'+d+' sepsis'),J('感染症が疑われ、ベースラインから2点以上の上昇。Sepsis-3 の敗血症に該当。','Acute rise ≥ 2 with suspected infection meets Sepsis-3.')]:['ok',J('ΔSOFA +'+Math.max(d,0),'ΔSOFA +'+Math.max(d,0)),J('ベースラインからの上昇は2点未満。','Rise from baseline below 2.')]}
  if(k==='sic')return(s>=4&&r.core>2)?['bad',J('SIC あり','SIC present'),J('抗凝固療法の適応を検討。ISTH overt DIC も評価する。','Consider anticoagulation and assess ISTH overt DIC.')]:s>=4?['warn',J('合計4点以上だが SIC 非該当','≥ 4 but not SIC'),J('血小板＋PT-INR が2点以下のため SIC の条件を満たさない。','Platelet + PT-INR ≤ 2, so criteria not met.')]:['ok',J('SIC なし','No SIC'),J('経時的に再評価する。','Reassess over time.')];
  if(k==='isth')return s>=5?['bad',J('Overt DIC','Overt DIC'),J('基礎疾患の治療を優先し、抗凝固療法を検討。','Treat the cause and consider anticoagulation.')]:['ok',J('Overt DIC ではない','Not overt DIC'),J('Non-overt DIC の可能性あり。1〜2日後に再評価。','Possible non-overt DIC. Repeat in 1 to 2 days.')];
@@ -259,7 +268,8 @@ function itemHTML(k,it){
 function resultHTML(k){
  const r=calc(k),[v,h,d]=verdict(k);
  let list='';
- if(k==='sofa'){list=`<div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
+ if(k==='gcs'){const vt=sel('gcs','v')===5;list=`<ul class="rlist"><li>${t(J('内訳','Breakdown'))}<b>E${pt('gcs','e')} V${vt?'T':pt('gcs','v')} M${pt('gcs','m')}</b></li><li>SOFA ${t(J('中枢神経','CNS'))}<b>${[15,13,10,6,0].findIndex(x=>r.s>=x)} ${t(UI.pts)}</b></li><li>qSOFA ${t(J('意識変容','mentation'))}<b>${r.s<15?'+1':'0'}</b></li></ul>`}
+ else if(k==='sofa'){list=`<div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
  else if(k==='jaam'){const old=r.old>=4;list=`<ul class="rlist"><li>${t(J('血小板（高いほう）','Platelets (higher)'))}<b>${r.pl}</b></li><li>${t(J('旧 JAAM（SIRS 込み）','Original JAAM (with SIRS)'))}<b>${r.old} / 8 · ${old?'DIC':'—'}</b></li></ul>`.replace('—',t(J('非DIC','no DIC')))}
  else if(k==='sic'){list=`<ul class="rlist"><li>${t(J('血小板＋PT-INR','Platelet + PT-INR'))}<b>${r.core} ${r.core>2?'> 2 ✓':'≤ 2'}</b></li></ul>`}
  return `<div class="res" id="res"><div class="ringbox">${ring(r.s,S[k].max,v)}<div><p class="rlbl">${S[k].name} ${t(UI.score)}</p><span class="verdict v-${v}">${t(h)}</span></div><button class="more" id="more">${t(UI.more)}</button></div><p class="rtxt">${t(d)}</p>${list}<button class="reset" id="reset">${t(UI.reset)}</button></div>`;
@@ -303,7 +313,7 @@ function render(){
  $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" class="${k===st.tab?'on':''}">${t(n)}</button>`).join('');
  const k=st.tab;let h;
  if(k==='tx')h=txHTML();else if(k==='ev')h=evHTML();
- else{const s=S[k];h=`<div class="grid"><section class="sheet"><h2>${s.name}</h2><p class="desc">${t(s.desc)}</p>${k==='sofa'?`<div class="item">${stepper('base',st.base,t(J('ベースライン SOFA','Baseline SOFA')),t(J('既知の臓器障害がなければ 0','0 if no known dysfunction')))}</div>`:''}${s.items.map(it=>itemHTML(k,it)).join('')}</section><aside>${resultHTML(k)}</aside></div>`}
+ else{const s=S[k];h=`<div class="grid"><section class="sheet"><h2>${s.name}</h2><p class="desc">${t(s.desc)}</p>${k==='sofa'?`<div class="item">${stepper('base',st.base,t(J('ベースライン SOFA','Baseline SOFA')),t(J('既知の臓器障害がなければ 0','0 if no known dysfunction')))}</div>`:''}${s.items.map(it=>itemHTML(k,it)).join('')}${k==='gcs'?`<div class="row"><button class="mini" data-gcs="sofa">→ ${t(J('SOFA 中枢神経に反映','Send to SOFA CNS'))}</button><button class="mini" data-gcs="qsofa">→ ${t(J('qSOFA 意識変容に反映','Send to qSOFA mentation'))}</button></div>`:''}</section><aside>${resultHTML(k)}</aside></div>`}
  $('view').innerHTML=h+`<p class="foot">${t(UI.foot)}</p>`;
  const a=document.querySelector('.tabs .on');if(a)a.scrollIntoView({block:'nearest',inline:'center'});
  save();
@@ -314,6 +324,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.go){st.tab=b.dataset.go;render();return}
  if(b.id==='l-ja'||b.id==='l-en'){st.lang=b.id.slice(2);render();return}
  if(b.dataset.k){const k=b.dataset.k;(st.sel[k]=st.sel[k]||{})[b.dataset.i]=+b.dataset.v;render();return}
+ if(b.dataset.gcs){const g=calc('gcs').s;if(b.dataset.gcs==='sofa'){(st.sel.sofa=st.sel.sofa||{}).cns=[15,13,10,6,0].findIndex(x=>g>=x)}else{(st.sel.qsofa=st.sel.qsofa||{}).gcs=g<15?1:0}st.tab=b.dataset.gcs;try{history.replaceState(null,'','#'+st.tab)}catch(_){}render();scrollTo({top:0});return}
  if(b.dataset.link!=null){(st.sel.sic=st.sel.sic||{}).sofa4=Math.min(+b.dataset.link,2);render();return}
  if(b.dataset.c){st[b.dataset.c]=+b.dataset.v;render();return}
  if(b.dataset.st){const id=b.dataset.st,step=id==='wt'?1:1;let v=(+st[id]||0)+(+b.dataset.d)*step;v=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(v,0),24);st[id]=v;render();return}
