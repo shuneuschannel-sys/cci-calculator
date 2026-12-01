@@ -286,6 +286,7 @@ function txHTML(){
  <dt>${t(J('必要V数','Vials needed'))}</dt><dd class="num">${fmt(rd)} U ÷ 12,800 U = <b>${(rd/12800).toFixed(2)} V</b> ${t(J('（','('))}${t(J('開封','open'))} ${rv} V${t(J('）',')'))}</dd>
  <dt>${t(J('溶解','Reconstitution'))}</dt><dd>${t(J('1V あたり生理食塩液 2 mL（6,400 U/mL）','2 mL normal saline per vial (6,400 U/mL)'))}</dd>
  <dt>${t(J('採取量','Volume'))}</dt><dd class="num">${(rd/12800).toFixed(2)} V × 2 mL = <b>${(rd/12800*2).toFixed(2)} mL</b></dd>
+ <dt>${t(J('実際の吸い方','In practice'))}</dt><dd class="num">${(()=>{const full=Math.floor(rd/12800),rem=+((rd/12800-full)*2).toFixed(2),a=[];if(full)a.push(full===1?t(J('1本目 2 mL（全量）','vial 1: 2 mL (all)')):t(J(`2 mL × ${full}本（全量）`,`2 mL × ${full} vials (all)`)));if(rem>0)a.push(full?t(J(`${full+1}本目から ${rem} mL`,`vial ${full+1}: ${rem} mL`)):t(J(`1本目から ${rem} mL`,`vial 1: ${rem} mL`)));return a.join(' ＋ ')})()}</dd>
  <dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、約30分かけて点滴静注','Once daily, IV over about 30 min'))}</dd>
  <dt>${t(J('期間','Duration'))}</dt><dd>${t(J('第III相試験は6日間。DIC 離脱と出血を見て判断','6 days in the phase III trial. Judge by DIC resolution and bleeding'))}</dd></dl>
  ${st.renal?`<div class="infobox">${t(J('透析患者など重篤な腎機能障害では排泄が遅れるため、130 U/kg への減量を考慮する（添付文書）。','In severe renal impairment such as dialysis, consider reducing to 130 U/kg (package insert).'))}</div>`:''}
