@@ -148,7 +148,7 @@ const UI={
  pts:J('点','pts'),score:J('合計','Total'),reset:J('リセット','Reset'),more:J('詳細','Details'),less:J('閉じる','Close'),
  foot:J('本アプリは診療判断の補助です。投与にあたっては最新の添付文書と施設の基準を必ず確認してください。','For clinical decision support only. Always confirm against the current package insert and local protocols.')
 };
-const TABS=[['qsofa','qSOFA'],['sofa','SOFA'],['gcs','GCS'],['sic','SIC'],['isth','ISTH'],['jaam','JAAM-2'],['tx',J('rTM・AT 投与','rTM / AT dosing')],['ev',J('エビデンス','Evidence')]];
+const TABS=[['jaam','JAAM-2'],['tx',J('リコモジュリン・AT','rTM / AT dosing')],['qsofa','qSOFA'],['sofa','SOFA'],['gcs','GCS'],['sic','SIC'],['isth','ISTH'],['ev',J('エビデンス','Evidence')]];
 const o=(t,p)=>({t,p});
 const S={
 qsofa:{max:3,name:'qSOFA',desc:J('Sepsis-3 で提唱されたベッドサイドのスクリーニング。3項目中2項目以上で陽性。','Bedside screen from Sepsis-3. Positive with 2 or more of 3 items.'),
@@ -229,7 +229,7 @@ const EV=[
   p:J('敗血症性 DIC に対し AT 補充と rTM 投与をいずれも推奨（GRADE 1B）。ヘパリンと蛋白分解酵素阻害薬はエビデンス不足で明確な推奨なし。診断は JAAM-2、ISTH overt、SIC、JSTH 基準の特性を理解して選ぶよう求めている。','Recommends both AT and rTM for septic DIC (GRADE 1B). No clear recommendation for heparin or protease inhibitors.'),
   c:'Yamakawa K, et al. Int J Hematol. 2025;121:592-604.',u:'https://doi.org/10.1007/s12185-024-03896-9'}
 ];
-let st={lang:'ja',tab:'qsofa',sel:{},base:0,wt:60,renal:0,atAct:0,atProd:0};
+let st={lang:'ja',tab:'jaam',sel:{},base:0,wt:60,renal:0,atAct:0,atProd:0};
 try{const s=JSON.parse(localStorage.getItem('sdic')||'null');if(s)st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem('sdic',JSON.stringify(st))}catch(e){}};
 const t=x=>x==null?'':typeof x==='string'?x:(x[st.lang]??x.ja);
@@ -332,7 +332,7 @@ document.addEventListener('click',e=>{
  if(b.id==='more'){const r=$('res');r.classList.toggle('open');b.textContent=t(r.classList.contains('open')?UI.less:UI.more);return}
 });
 document.addEventListener('change',e=>{const id=e.target.id;if(id==='wt'||id==='base'){let v=parseFloat(e.target.value);if(isNaN(v))v=id==='wt'?60:0;st[id]=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(Math.round(v),0),24);render()}});
-const h=location.hash.slice(1);if(TABS.some(x=>x[0]===h))st.tab=h;
+const h=location.hash.slice(1);st.tab=TABS.some(x=>x[0]===h)?h:'jaam';
 render();
 }
 </script>
