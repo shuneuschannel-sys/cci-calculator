@@ -180,13 +180,12 @@ isth:{max:8,name:'ISTH overt DIC',desc:J('DICを起こしうる基礎疾患が�
   {id:'fm',n:J('フィブリン関連マーカー','Fibrin-related marker'),u:J('D-ダイマー / FDP','D-dimer / FDP'),o:[o(J('上昇なし','No increase'),0),o(J('中等度上昇','Moderate'),2),o(J('著明上昇','Strong'),3)],note:J('中等度・著明のカットオフは原著で規定されておらず、施設の測定系で決める。','Cut-offs for moderate and strong are not defined in the original and depend on the local assay.')},
   {id:'pt',n:J('PT 延長','PT prolongation'),u:J('秒','sec'),o:[o('< 3',0),o('3-6',1),o('> 6',2)]},
   {id:'fib',n:J('フィブリノゲン','Fibrinogen'),u:'g/L',o:[o(J('> 1.0（100 mg/dL）','> 1.0 (100 mg/dL)'),0),o(J('≤ 1.0（100 mg/dL）','≤ 1.0 (100 mg/dL)'),1)]}]},
-jaam:{max:7,name:'JAAM-2 DIC',desc:J('JAAM DIC基準からSIRSを除いた改訂版（Yamakawa 2024）。3点以上でDIC。参考として旧JAAM（SIRS込み、4点以上）も同時に表示。','JAAM DIC criteria without SIRS (Yamakawa 2024). DIC at ≥ 3. The original JAAM score (with SIRS, ≥ 4) is shown for reference.'),
+jaam:{max:7,name:'JAAM-2 DIC',desc:J('JAAM DIC基準からSIRSを除いた改訂版（Yamakawa 2024）。3点以上でDIC。','JAAM DIC criteria without SIRS (Yamakawa 2024). DIC at ≥ 3.'),
  items:[
   {id:'plt',n:J('血小板数','Platelet count'),u:'×10³/µL',o:[o('≥ 120',0),o('80-119',1),o('< 80',3)]},
   {id:'drop',n:J('血小板 24時間の減少率','Platelet fall within 24 h'),u:'',o:[o(J('なし / ≤ 30%','None / ≤ 30%'),0),o('> 30%',1),o('> 50%',3)],note:J('血小板数と減少率は高いほうの点数を採用（同時加算しない）。','Count and fall are not added. The higher of the two is used.')},
   {id:'pt',n:J('PT 比','PT ratio'),u:'',o:[o('< 1.2',0),o('≥ 1.2',1)]},
-  {id:'fdp',n:'FDP',u:'µg/mL',o:[o('< 10',0),o('10-24',1),o('≥ 25',3)]},
-  {id:'sirs',n:J('SIRS 項目数（旧JAAMのみ）','SIRS criteria (original JAAM only)'),u:'',o:[o('0-2',0),o('≥ 3',1)],old:1}]}
+  {id:'fdp',n:'FDP',u:'µg/mL',o:[o('< 10',0),o('10-24',1),o('≥ 25',3)]}]}
 };
 const EV=[
  {tag:'Sepsis-3',t:J('敗血症の新定義 Sepsis-3（2016）','Sepsis-3 definitions (2016)'),
@@ -239,7 +238,7 @@ const pt=(k,i)=>{const it=S[k].items.find(x=>x.id===i);return it.o[sel(k,i)].p};
 const fmt=n=>Math.round(n).toLocaleString(st.lang==='ja'?'ja-JP':'en-US');
 
 function calc(k){
- if(k==='jaam'){const pl=Math.max(pt('jaam','plt'),pt('jaam','drop'));const j2=pl+pt('jaam','pt')+pt('jaam','fdp');return{s:j2,old:j2+pt('jaam','sirs'),pl}}
+ if(k==='jaam'){const pl=Math.max(pt('jaam','plt'),pt('jaam','drop'));const j2=pl+pt('jaam','pt')+pt('jaam','fdp');return{s:j2,pl}}
  if(k==='sic'){const a=pt('sic','plt')+pt('sic','inr');return{s:a+pt('sic','sofa4'),core:a}}
  return{s:S[k].items.reduce((a,x)=>a+pt(k,x.id),0)};
 }
@@ -270,7 +269,7 @@ function resultHTML(k){
  let list='';
  if(k==='gcs'){const vt=sel('gcs','v')===5;list=`<ul class="rlist"><li>${t(J('内訳','Breakdown'))}<b>E${pt('gcs','e')} V${vt?'T':pt('gcs','v')} M${pt('gcs','m')}</b></li><li>SOFA ${t(J('中枢神経','CNS'))}<b>${[15,13,10,6,0].findIndex(x=>r.s>=x)} ${t(UI.pts)}</b></li><li>qSOFA ${t(J('意識変容','mentation'))}<b>${r.s<15?'+1':'0'}</b></li></ul>`}
  else if(k==='sofa'){const code=S.sofa.items.map(x=>pt('sofa',x.id)).join('');list=`<ul class="rlist"><li>${t(J('DPC 様式1（6桁）','DPC form 1 (6 digits)'))}<b class="num" style="letter-spacing:.08em">${code}</b></li></ul><button class="mini" data-copy="${code}">${t(J('6桁をコピー','Copy code'))}</button><p class="inote">${t(J('順番は 呼吸・凝固・肝・循環・中枢神経・腎。1日のうち合計が最も高い時点の値を入れ、不明な項目は「9」。','Order: resp, coag, liver, CV, CNS, renal. Use the worst time point of the day. Unknown digit = 9.'))}</p><div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
- else if(k==='jaam'){const old=r.old>=4;list=`<ul class="rlist"><li>${t(J('血小板（高いほう）','Platelets (higher)'))}<b>${r.pl}</b></li><li>${t(J('旧 JAAM（SIRS 込み）','Original JAAM (with SIRS)'))}<b>${r.old} / 8 · ${old?'DIC':'—'}</b></li></ul>`.replace('—',t(J('非DIC','no DIC')))}
+ else if(k==='jaam'){list=`<ul class="rlist"><li>${t(J('血小板（高いほう）','Platelets (higher)'))}<b>${r.pl}</b></li><li>PT${t(J('比',' ratio'))}<b>${pt('jaam','pt')}</b></li><li>FDP<b>${pt('jaam','fdp')}</b></li></ul>`}
  else if(k==='sic'){list=`<ul class="rlist"><li>${t(J('血小板＋PT-INR','Platelet + PT-INR'))}<b>${r.core} ${r.core>2?'> 2 ✓':'≤ 2'}</b></li></ul>`}
  return `<div class="res" id="res"><div class="ringbox">${ring(r.s,S[k].max,v)}<div><p class="rlbl">${S[k].name} ${t(UI.score)}</p><span class="verdict v-${v}">${t(h)}</span></div><button class="more" id="more">${t(UI.more)}</button></div><p class="rtxt">${t(d)}</p>${list}<button class="reset" id="reset">${t(UI.reset)}</button></div>`;
 }
