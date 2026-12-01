@@ -278,14 +278,14 @@ function chips(name,opts,cur){return `<div class="opts n${opts.length}" role="ra
 function vials(dose,big,small){const need=Math.ceil(dose/small)*small,nb=Math.floor(need/big),ns=(need-nb*big)/small;return{need,nb,ns}}
 function txHTML(){
  const w=+st.wt||0,L=st.lang==='ja';
- const pos=[['jaam',calc('jaam').s>=3],['isth',calc('isth').s>=5],['sic',(()=>{const r=calc('sic');return r.s>=4&&r.core>2})()]];
- const dx=`<div class="dx">${pos.map(([k,p])=>`<button data-go="${k}"><span>${S[k].name}</span><b class="num" style="color:var(--${p?'bad':'ok'})">${calc(k).s}</b>${p?t(J('陽性','positive')):t(J('陰性','negative'))}</button>`).join('')}</div>`;
  const u=st.renal?130:380,rd=w*u,rv=Math.ceil(rd/12800);
  const rtm=`<div class="dose"><h3>${t(J('rTM（トロンボモデュリン アルファ）','rTM (thrombomodulin alfa)'))}</h3><p class="desc" style="margin:0">${t(J('リコモジュリン® 12,800 U/V','Recomodulin® 12,800 U/vial'))}</p>
  <div style="margin-top:12px">${chips('renal',[[J('腎機能 通常','Normal renal function'),'380 U/kg'],[J('重篤な腎機能障害','Severe renal impairment'),'130 U/kg']],st.renal)}</div>
  <p class="big num">${fmt(rd)}<small>U / ${t(J('日','day'))}</small></p>
  <dl class="kv"><dt>${t(J('用量','Dose'))}</dt><dd class="num">${u} U/kg × ${w} kg${st.renal?'':' (= 0.06 mg/kg)'}</dd>
  <dt>${t(J('バイアル','Vials'))}</dt><dd class="num">${rv} V ${t(J('（','('))}${fmt(rv*12800)} U, ${t(J('残','left'))} ${fmt(rv*12800-rd)} U${t(J('）',')'))}</dd>
+ <dt>${t(J('溶解','Reconstitution'))}</dt><dd>${t(J('1V あたり生理食塩液 2 mL（6,400 U/mL）','2 mL normal saline per vial (6,400 U/mL)'))}</dd>
+ <dt>${t(J('採取量','Volume'))}</dt><dd class="num">${(rd/6400).toFixed(2)} mL ${t(J('（','('))}${rv} V ${t(J('を計','in'))} ${rv*2} mL ${t(J('に溶解','total'))}${t(J('）',')'))}</dd>
  <dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、約30分かけて点滴静注','Once daily, IV over about 30 min'))}</dd>
  <dt>${t(J('期間','Duration'))}</dt><dd>${t(J('第III相試験は6日間。DIC 離脱と出血を見て判断','6 days in the phase III trial. Judge by DIC resolution and bleeding'))}</dd></dl>
  ${st.renal?`<div class="infobox">${t(J('透析患者など重篤な腎機能障害では排泄が遅れるため、130 U/kg への減量を考慮する（添付文書）。','In severe renal impairment such as dialysis, consider reducing to 130 U/kg (package insert).'))}</div>`:''}
@@ -301,8 +301,8 @@ function txHTML(){
  <div style="margin-top:14px">${chips('atProd',[[J('血漿由来 標準','Plasma-derived'),'1,500 U or 30 U/kg'],[J('血漿由来 緊急','Plasma-derived, urgent'),'40-60 U/kg'],[J('アコアラン','Acoalan'),'36 IU/kg']],P)}</div>
  ${st.atAct===1?'':atBody}
  <div class="infobox"><ul>${[J('敗血症性 DIC の国内 RCT では 30 IU/kg/日 × 3日間で DIC 離脱が改善した（Gando 2013）。','Japanese RCT in septic DIC used 30 IU/kg/day for 3 days (Gando 2013).'),J('血漿由来製剤の添付文書は「ヘパリンの持続点滴静注のもとに」投与と記載。一方、KyberSept ではヘパリン併用で出血が増えており、敗血症ではヘパリンを併用しない運用が多い。','The plasma-derived label states use under continuous heparin. KyberSept showed more bleeding with heparin, so heparin is often avoided in sepsis.'),J('投与後は AT 活性を再測定し、継続を判断する。','Recheck AT activity to decide on continuation.')].map(x=>`<li>${t(x)}</li>`).join('')}</ul></div></div>`;
- const side=`<div class="res" id="res"><p class="rlbl" style="display:block">${t(J('本日の投与量','Daily dose'))} · ${w} kg</p><ul class="rlist" style="display:block;margin-top:6px"><li>rTM<b>${fmt(rd)} U · ${rv} V</b></li><li>AT<b>${st.atAct===1?t(J('適応外','n/a')):P===0?'1,500 U':P===1?fmt(w*40)+'-'+fmt(w*60)+' U':fmt(w*36)+' IU'}</b></li></ul></div>`;
- return `<div class="grid"><section class="sheet"><h2>${t(J('rTM・AT 投与','rTM and AT dosing'))}</h2><p class="desc">${t(J('各スコアの判定を下に表示。体重を入れると投与量を計算する。','Score results are shown below. Enter body weight to calculate doses.'))}</p>${dx}<div class="item">${stepper('wt',st.wt,t(J('体重','Body weight')),'kg')}</div>${rtm}${at}</section><aside>${side}</aside></div>`;
+ const side=`<div class="res" id="res"><p class="rlbl" style="display:block">${t(J('本日の投与量','Daily dose'))} · ${w} kg</p><ul class="rlist" style="display:block;margin-top:6px"><li>rTM<b>${fmt(rd)} U · ${(rd/6400).toFixed(2)} mL</b></li><li>AT<b>${st.atAct===1?t(J('適応外','n/a')):P===0?'1,500 U':P===1?fmt(w*40)+'-'+fmt(w*60)+' U':fmt(w*36)+' IU'}</b></li></ul></div>`;
+ return `<div class="grid"><section class="sheet"><h2>${t(J('rTM・AT 投与','rTM and AT dosing'))}</h2><p class="desc">${t(J('体重を入れると投与量を計算する。','Enter body weight to calculate doses.'))}</p><div class="item">${stepper('wt',st.wt,t(J('体重','Body weight')),'kg')}</div>${rtm}${at}</section><aside>${side}</aside></div>`;
 }
 function evHTML(){return `<section><h2 style="font-size:26px">${t(J('エビデンス','Evidence'))}</h2><p class="desc">${t(J('各スコアと抗凝固療法の根拠となる主要論文。数値は原著の抄録から。','Key papers behind each score and therapy. Figures are taken from the original abstracts.'))}</p><div class="ev">${EV.map(e=>`<article class="evc"><span class="tag">${e.tag}</span><h3>${t(e.t)}</h3><p>${t(e.p)}</p><p class="cite">${e.c} <a href="${e.u}" target="_blank" rel="noopener">${e.u.replace('https://','')}</a></p></article>`).join('')}</div></section>`}
 function render(){
