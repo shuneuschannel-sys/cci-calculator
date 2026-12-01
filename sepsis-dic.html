@@ -121,8 +121,8 @@ aside{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;padding:0}
 .res{border-radius:18px 18px 0 0;padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px rgba(5,20,60,.18)}
 .ring{width:64px;height:64px;flex-basis:64px}
 .ringbox{gap:12px}
-.res .rtxt,.res .rlist,.res .bars,.res .reset,.res .rlbl{display:none}
-.res.open .rtxt,.res.open .rlist,.res.open .bars,.res.open .reset{display:block}
+.res .rtxt,.res .rlist,.res .bars,.res .reset,.res .rlbl,.res .mini,.res .inote{display:none}
+.res.open .rtxt,.res.open .rlist,.res.open .bars,.res.open .reset,.res.open .inote{display:block}.res.open .mini{display:inline-flex}
 .res.open .rlist{display:block}
 .more{display:inline-block!important}
 .ev{grid-template-columns:minmax(0,1fr)}
@@ -167,7 +167,7 @@ sofa:{max:24,name:'SOFA',desc:J('6臓器を0〜4点で評価。感染症が疑�
 gcs:{max:15,name:'GCS',desc:J('Glasgow Coma Scale。開眼（E）・発語（V）・運動（M）の最良反応を合計する（3〜15点）。8点以下は重症で、気道確保を検討する目安。','Glasgow Coma Scale. Sum of best eye (E), verbal (V) and motor (M) responses, 3 to 15. A score of 8 or less is severe and prompts airway assessment.'),
  items:[
   {id:'e',n:J('開眼 E','Eye opening E'),u:'',o:[o(J('自発的に開眼','Spontaneous'),4),o(J('呼びかけで開眼','To voice'),3),o(J('痛み刺激で開眼','To pain'),2),o(J('開眼しない','None'),1)]},
-  {id:'v',n:J('発語 V','Verbal V'),u:'',o:[o(J('見当識あり','Oriented'),5),o(J('混乱した会話','Confused'),4),o(J('不適当な言葉','Inappropriate words'),3),o(J('理解不能な音声','Incomprehensible sounds'),2),o(J('発語なし','None'),1),o(J('挿管・気切（VT）','Intubated (VT)'),1)],note:J('挿管中は V を評価できないため「VT」と記録し、計算上は1点として扱う。','When intubated, record V as "T". It is counted as 1 here.')},
+  {id:'v',n:J('発語 V','Verbal V'),u:'',o:[o(J('見当識あり','Oriented'),5),o(J('混乱した会話','Confused'),4),o(J('不適当な言葉','Inappropriate words'),3),o(J('理解不能な音声','Incomprehensible sounds'),2),o(J('発語なし','None'),1),o(J('挿管・気切（VT）','Intubated (VT)'),1)],note:J('VT はこのアプリでは1点として計算する。SOFA と DPC 様式1では「挿管していないと仮定して」V を評価し、仮定が難しければ DPC では SOFA の5桁目（中枢神経）を「9（不明）」とする。','VT is counted as 1 here. For SOFA and DPC, rate V as if not intubated, or enter 9 (unknown) for the CNS digit in DPC.')},
   {id:'m',n:J('運動 M','Motor M'),u:'',o:[o(J('命令に従う','Obeys commands'),6),o(J('疼痛部位に手をもってくる','Localises pain'),5),o(J('逃避屈曲','Normal flexion / withdrawal'),4),o(J('異常屈曲（除皮質硬直）','Abnormal flexion (decorticate)'),3),o(J('伸展（除脳硬直）','Extension (decerebrate)'),2),o(J('動かない','None'),1)]}]},
 sic:{max:6,name:'SIC',desc:J('Sepsis-induced coagulopathy（ISTH, Iba 2017）。合計4点以上、かつ血小板＋PT-INRが2点を超えるとSIC。抗凝固療法の対象を早く拾う目的で作られた基準。','Sepsis-induced coagulopathy (ISTH, Iba 2017). SIC when total ≥ 4 and platelet + PT-INR > 2.'),
  items:[
@@ -269,7 +269,7 @@ function resultHTML(k){
  const r=calc(k),[v,h,d]=verdict(k);
  let list='';
  if(k==='gcs'){const vt=sel('gcs','v')===5;list=`<ul class="rlist"><li>${t(J('内訳','Breakdown'))}<b>E${pt('gcs','e')} V${vt?'T':pt('gcs','v')} M${pt('gcs','m')}</b></li><li>SOFA ${t(J('中枢神経','CNS'))}<b>${[15,13,10,6,0].findIndex(x=>r.s>=x)} ${t(UI.pts)}</b></li><li>qSOFA ${t(J('意識変容','mentation'))}<b>${r.s<15?'+1':'0'}</b></li></ul>`}
- else if(k==='sofa'){list=`<div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
+ else if(k==='sofa'){const code=S.sofa.items.map(x=>pt('sofa',x.id)).join('');list=`<ul class="rlist"><li>${t(J('DPC 様式1（6桁）','DPC form 1 (6 digits)'))}<b class="num" style="letter-spacing:.08em">${code}</b></li></ul><button class="mini" data-copy="${code}">${t(J('6桁をコピー','Copy code'))}</button><p class="inote">${t(J('順番は 呼吸・凝固・肝・循環・中枢神経・腎。1日のうち合計が最も高い時点の値を入れ、不明な項目は「9」。','Order: resp, coag, liver, CV, CNS, renal. Use the worst time point of the day. Unknown digit = 9.'))}</p><div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
  else if(k==='jaam'){const old=r.old>=4;list=`<ul class="rlist"><li>${t(J('血小板（高いほう）','Platelets (higher)'))}<b>${r.pl}</b></li><li>${t(J('旧 JAAM（SIRS 込み）','Original JAAM (with SIRS)'))}<b>${r.old} / 8 · ${old?'DIC':'—'}</b></li></ul>`.replace('—',t(J('非DIC','no DIC')))}
  else if(k==='sic'){list=`<ul class="rlist"><li>${t(J('血小板＋PT-INR','Platelet + PT-INR'))}<b>${r.core} ${r.core>2?'> 2 ✓':'≤ 2'}</b></li></ul>`}
  return `<div class="res" id="res"><div class="ringbox">${ring(r.s,S[k].max,v)}<div><p class="rlbl">${S[k].name} ${t(UI.score)}</p><span class="verdict v-${v}">${t(h)}</span></div><button class="more" id="more">${t(UI.more)}</button></div><p class="rtxt">${t(d)}</p>${list}<button class="reset" id="reset">${t(UI.reset)}</button></div>`;
@@ -325,6 +325,7 @@ document.addEventListener('click',e=>{
  if(b.id==='l-ja'||b.id==='l-en'){st.lang=b.id.slice(2);render();return}
  if(b.dataset.k){const k=b.dataset.k;(st.sel[k]=st.sel[k]||{})[b.dataset.i]=+b.dataset.v;render();return}
  if(b.dataset.gcs){const g=calc('gcs').s;if(b.dataset.gcs==='sofa'){(st.sel.sofa=st.sel.sofa||{}).cns=[15,13,10,6,0].findIndex(x=>g>=x)}else{(st.sel.qsofa=st.sel.qsofa||{}).gcs=g<15?1:0}st.tab=b.dataset.gcs;try{history.replaceState(null,'','#'+st.tab)}catch(_){}render();scrollTo({top:0});return}
+ if(b.dataset.copy){const c=b.dataset.copy;Promise.resolve().then(()=>navigator.clipboard.writeText(c)).then(()=>{b.textContent=t(J('コピーしました','Copied'))}).catch(()=>{b.textContent=c});return}
  if(b.dataset.link!=null){(st.sel.sic=st.sel.sic||{}).sofa4=Math.min(+b.dataset.link,2);render();return}
  if(b.dataset.c){st[b.dataset.c]=+b.dataset.v;render();return}
  if(b.dataset.st){const id=b.dataset.st,step=id==='wt'?1:1;let v=(+st[id]||0)+(+b.dataset.d)*step;v=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(v,0),24);st[id]=v;render();return}
