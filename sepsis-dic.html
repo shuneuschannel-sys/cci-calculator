@@ -68,6 +68,11 @@ main{padding-block:24px 120px}
 .opt .p{font:700 13px Inter,sans-serif;color:var(--mute)}
 .opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .opt.on .p{color:rgba(255,255,255,.85)}
+.mapcalc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.mapcalc label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.mapcalc input{width:76px;height:42px;border:1.5px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);text-align:center;font:700 16px Inter,sans-serif}
+.mapout{font-size:15px}
+.mapout b{font-size:18px;color:var(--blue)}
 .inote{font-size:13px;color:var(--mute);margin-top:8px}
 .mini{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border:1px dashed var(--blue);color:var(--blue);background:none;border-radius:999px;padding:6px 12px;font:600 13px Inter,"IBM Plex Sans JP",sans-serif;cursor:pointer}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -231,7 +236,9 @@ const EV=[
   p:J('敗血症性 DIC に対し AT 補充と rTM 投与をいずれも推奨（GRADE 1B）。ヘパリンと蛋白分解酵素阻害薬はエビデンス不足で明確な推奨なし。診断は JAAM-2、ISTH overt、SIC、JSTH 基準の特性を理解して選ぶよう求めている。','Recommends both AT and rTM for septic DIC (GRADE 1B). No clear recommendation for heparin or protease inhibitors.'),
   c:'Yamakawa K, et al. Int J Hematol. 2025;121:592-604.',u:'https://doi.org/10.1007/s12185-024-03896-9'}
 ];
-let st={lang:'ja',tab:'jaam',sel:{},base:0,wt:60,renal:0,atAct:0,atProd:0};
+let st={lang:'ja',tab:'jaam',sel:{},base:0,wt:60,renal:0,atAct:0,atProd:0,sbp:'',dbp:''};
+const mapv=()=>{const a=parseFloat(st.sbp),b=parseFloat(st.dbp);return a>0&&b>0?(a+2*b)/3:null};
+const mapTxt=()=>{const m=mapv();return m==null?'—':Math.round(m)+' mmHg'};
 try{const s=JSON.parse(localStorage.getItem('sdic')||'null');if(s)st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem('sdic',JSON.stringify(st))}catch(e){}};
 const t=x=>x==null?'':typeof x==='string'?x:(x[st.lang]??x.ja);
@@ -262,6 +269,7 @@ function itemHTML(k,it){
  const cur=sel(k,it.id);
  const name=it.n;
  let extra='';
+ if(k==='sofa'&&it.id==='cv'){extra=`<div class="mapcalc"><span class="iname" style="font-size:14px">${t(J('MAP 計算','MAP calculator'))}</span><label>${t(J('収縮期','SBP'))}<input id="sbp" class="num" inputmode="numeric" value="${st.sbp}" placeholder="120"></label><label>${t(J('拡張期','DBP'))}<input id="dbp" class="num" inputmode="numeric" value="${st.dbp}" placeholder="70"></label><span class="mapout">MAP = <b class="num" id="mapout">${mapTxt()}</b></span></div><p class="inote">${t(J('MAP =（収縮期 + 2 × 拡張期）÷ 3。昇圧薬を使っていなければ、MAP 70 以上 / 未満を自動で選ぶ。','MAP = (SBP + 2 × DBP) / 3. Without vasopressors, ≥ 70 or < 70 is selected automatically.'))}</p>`}
  if(it.link){const n=['resp','cv','liver','renal'].reduce((a,i)=>a+pt('sofa',i),0);extra=`<button class="mini" data-link="${n}">↻ ${t(J('SOFA タブから反映','Use SOFA tab'))}（${n}${t(UI.pts)}）</button>`}
  return `<div class="item"><div class="ihead"><div class="iname">${t(name)}<span class="iunit">${t(it.u)}</span></div><div class="ipts num">${it.o[cur].p} ${t(UI.pts)}</div></div>
  <div class="opts n${it.o.length}" role="radiogroup" aria-label="${t(name)}">${it.o.map((x,i)=>`<button class="opt${i===cur?' on':''}" role="radio" aria-checked="${i===cur}" data-k="${k}" data-i="${it.id}" data-v="${i}"><span>${t(x.t)}</span><span class="p">+${x.p}</span></button>`).join('')}</div>
@@ -335,7 +343,8 @@ document.addEventListener('click',e=>{
  if(b.id==='reset'){st.sel[st.tab]={};if(st.tab==='sofa')st.base=0;render();return}
  if(b.id==='more'){const r=$('res');r.classList.toggle('open');b.textContent=t(r.classList.contains('open')?UI.less:UI.more);return}
 });
-document.addEventListener('change',e=>{const id=e.target.id;if(id==='wt'||id==='base'){let v=parseFloat(e.target.value);if(isNaN(v))v=id==='wt'?60:0;st[id]=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(Math.round(v),0),24);render()}});
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='sbp'||id==='dbp'){st[id]=e.target.value.replace(/[^0-9.]/g,'');const o=$('mapout');if(o)o.textContent=mapTxt()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='sbp'||id==='dbp'){const m=mapv();if(m!=null){const c=sel('sofa','cv');if(c<=1)(st.sel.sofa=st.sel.sofa||{}).cv=m>=70?0:1}setTimeout(()=>{const a=document.activeElement&&document.activeElement.id;render();const el=a&&$(a);if(el&&el.tagName==='INPUT'){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}},0);return}if(id==='wt'||id==='base'){let v=parseFloat(e.target.value);if(isNaN(v))v=id==='wt'?60:0;st[id]=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(Math.round(v),0),24);render()}});
 const h=location.hash.slice(1);st.tab=TABS.some(x=>x[0]===h)?h:'jaam';
 render();
 }
