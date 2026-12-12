@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>敗血症・DIC スコア</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: bedside calculator for ICU and ward doctors
+   IDEA a Child-Pugh style tap sheet: every row is a set of chips, the score updates as you tap
+   PICTURE the live score ring with verdict, sticky beside the sheet (slim bar on phones)
+   COLOUR deep cobalt band, white sheet, cobalt selection, green / amber / red for verdicts
+   TYPE Inter for numbers + IBM Plex Sans JP for text
+   LAYOUT laptop: sheet left, result right (sticky). phone: header, tabs, sheet, fixed result bar */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#071226);
+--band:light-dark(#002060,#001a4f);
+--band2:light-dark(#00307f,#002566);
+--ink:light-dark(#0d1b33,#e6eeff);
+--mute:light-dark(#53627d,#9fb1d3);
+--line:light-dark(#d6e1f3,#1e3560);
+--card:light-dark(#f5f8fe,#0d1d3c);
+--chip:light-dark(#ffffff,#112650);
+--blue:light-dark(#1557d6,#5d9cff);
+--blueSoft:light-dark(#e3edff,#16336b);
+--ok:light-dark(#0f8f5f,#3fd197);
+--warn:light-dark(#b86e00,#ffb547);
+--bad:light-dark(#cf2e2e,#ff6b6b);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--ink);font:16px/1.6 "IBM Plex Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.num{font-family:Inter,"IBM Plex Sans JP",sans-serif;font-variant-numeric:tabular-nums}
+.gut{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:linear-gradient(135deg,var(--band),var(--band2));color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 28px)}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:18px}
+h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;letter-spacing:-.02em;font-weight:700}
+.lead{color:#cfe0ff;font-size:15px;margin-top:6px}
+.lang{display:flex;background:rgba(255,255,255,.14);border-radius:999px;padding:3px}
+.lang button{border:0;background:none;color:#fff;font:600 14px Inter,sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:38px}
+.lang button.on{background:#fff;color:#002060}
+nav{position:sticky;top:0;z-index:20;background:var(--band);box-shadow:0 1px 0 rgba(255,255,255,.08)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;border:1px solid rgba(255,255,255,.25);background:none;color:#e4edff;font:600 15px Inter,"IBM Plex Sans JP",sans-serif;padding:9px 16px;border-radius:999px;cursor:pointer;min-height:42px;white-space:nowrap}
+.tabs button:hover{background:rgba(255,255,255,.1)}
+.tabs button.on{background:#fff;color:#002060;border-color:#fff}
+main{padding-block:24px 120px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+.sheet h2{font-size:26px;letter-spacing:-.01em;line-height:1.2}
+.desc{color:var(--mute);font-size:15px;margin:6px 0 18px;max-width:68ch}
+.item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin-bottom:12px}
+.ihead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.iname{font-weight:700;font-size:16px}
+.iunit{color:var(--mute);font-size:13px;margin-left:6px;font-weight:500}
+.ipts{font:700 15px Inter,sans-serif;color:var(--blue);white-space:nowrap}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.opt{position:relative;border:1.5px solid var(--line);background:var(--chip);color:var(--ink);border-radius:11px;padding:10px 10px 9px;text-align:left;cursor:pointer;font:500 15px/1.3 Inter,"IBM Plex Sans JP",sans-serif;min-height:56px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;transition:background .12s,border-color .12s,transform .08s}
+.opt:hover{border-color:var(--blue)}
+.opt:active{transform:scale(.97)}
+.opt:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:2px}
+.opt .p{font:700 13px Inter,sans-serif;color:var(--mute)}
+.opt.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.opt.on .p{color:rgba(255,255,255,.85)}
+.mapcalc{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.mapcalc label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)}
+.mapcalc input{width:76px;height:42px;border:1.5px solid var(--line);border-radius:10px;background:var(--chip);color:var(--ink);text-align:center;font:700 16px Inter,sans-serif}
+.mapout{font-size:15px}
+.mapout b{font-size:18px;color:var(--blue)}
+.inote{font-size:13px;color:var(--mute);margin-top:8px}
+.mini{display:inline-flex;align-items:center;gap:6px;margin-top:10px;border:1px dashed var(--blue);color:var(--blue);background:none;border-radius:999px;padding:6px 12px;font:600 13px Inter,"IBM Plex Sans JP",sans-serif;cursor:pointer}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.step{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:11px;overflow:hidden;background:var(--chip)}
+.step button{width:44px;height:44px;border:0;background:none;color:var(--blue);font:700 20px Inter,sans-serif;cursor:pointer}
+.step input{width:84px;height:44px;border:0;border-inline:1px solid var(--line);background:none;color:var(--ink);text-align:center;font:700 18px Inter,sans-serif}
+aside{position:sticky;top:76px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.ringbox{display:flex;align-items:center;gap:18px}
+.ring{width:128px;height:128px;flex:0 0 128px}
+.ring text{font-family:Inter,sans-serif;fill:var(--ink)}
+.verdict{display:inline-block;font-weight:700;font-size:15px;padding:5px 12px;border-radius:999px;line-height:1.35}
+.v-ok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.v-warn{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.v-bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.rlbl{font-size:13px;color:var(--mute);margin-bottom:6px}
+.rtxt{font-size:15px;margin-top:14px}
+.rlist{list-style:none;margin-top:14px;border-top:1px solid var(--line)}
+.rlist li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rlist b{font-family:Inter,sans-serif;white-space:nowrap}
+.bars{margin-top:14px;display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:72px minmax(0,1fr) 20px;gap:8px;align-items:center;font-size:13px}
+.track{height:8px;border-radius:9px;background:var(--line);overflow:hidden}
+.fill{height:100%;background:var(--blue);border-radius:9px;transition:width .25s}
+.reset{margin-top:14px;width:100%;min-height:44px;border:1px solid var(--line);background:none;color:var(--mute);border-radius:11px;font:600 14px Inter,"IBM Plex Sans JP",sans-serif;cursor:pointer}
+.reset:hover{color:var(--blue);border-color:var(--blue)}
+.dose{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.dose h3{font-size:19px;margin-bottom:4px}
+.big{font:800 clamp(30px,5vw,40px)/1.1 Inter,sans-serif;color:var(--blue);letter-spacing:-.02em;margin:10px 0 2px}
+.big small{font-size:16px;font-weight:600;color:var(--mute);margin-left:4px}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 14px;font-size:14px;margin-top:12px}
+.kv dt{color:var(--mute)}
+.warnbox{margin-top:12px;border-left:4px solid var(--bad);background:color-mix(in srgb,var(--bad) 8%,transparent);padding:10px 12px;border-radius:0 10px 10px 0;font-size:14px}
+.infobox{margin-top:12px;border-left:4px solid var(--blue);background:var(--blueSoft);padding:10px 12px;border-radius:0 10px 10px 0;font-size:14px}
+.warnbox ul,.infobox ul{padding-left:1.2em;margin-top:4px}
+.dx{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.dx button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;text-align:left;cursor:pointer;color:var(--ink);font:500 13px "IBM Plex Sans JP",sans-serif}
+.dx b{display:block;font:800 22px Inter,sans-serif}
+.ev{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.evc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.evc .tag{font:700 12px Inter,sans-serif;color:var(--blue);background:var(--blueSoft);padding:3px 9px;border-radius:999px;display:inline-block}
+.evc h3{font-size:17px;line-height:1.35;margin:8px 0 6px}
+.evc p{font-size:15px}
+.evc .key{margin-top:8px;font-size:14px;padding-left:1.1em}
+.evc .cite{font-size:13px;color:var(--mute);margin-top:10px;overflow-wrap:anywhere}
+.evc a{color:var(--blue)}
+.foot{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
+@media(max-width:899px){
+.grid{grid-template-columns:minmax(0,1fr)}
+aside{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:30;padding:0}
+.res{border-radius:18px 18px 0 0;padding:10px max(5vw,16px) calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px rgba(5,20,60,.18)}
+.ring{width:64px;height:64px;flex-basis:64px}
+.ringbox{gap:12px}
+.res .rtxt,.res .rlist,.res .bars,.res .reset,.res .rlbl,.res .mini,.res .inote{display:none}
+.res.open .rtxt,.res.open .rlist,.res.open .bars,.res.open .reset,.res.open .inote{display:block}.res.open .mini{display:inline-flex}
+.res.open .rlist{display:block}
+.more{display:inline-block!important}
+.ev{grid-template-columns:minmax(0,1fr)}
+}
+.more{display:none;margin-left:auto;border:0;background:none;color:var(--blue);font:600 13px "IBM Plex Sans JP",sans-serif;cursor:pointer;padding:8px}
+@media(max-width:480px){.opts{grid-template-columns:repeat(2,minmax(0,1fr))}.dx button{padding:8px;font-size:12px}.opts.n2,.opts.n3{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}.opts.n3 .opt{font-size:14px;padding:9px 8px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="gut"><div class="wrap top">
+  <div><h1 id="ttl"></h1><p class="lead" id="lead"></p></div>
+  <div class="lang" role="group" aria-label="Language"><button id="l-ja">日本語</button><button id="l-en">EN</button></div>
+</div></header>
+<nav class="gut"><div class="wrap tabs" id="tabs"></div></nav>
+<main class="gut"><div class="wrap" id="view"></div></main>
+<script>
+{
+const J=(ja,en)=>({ja,en:en??ja});
+const UI={
+ ttl:J('敗血症・DIC スコア','Sepsis & DIC Scores'),
+ lead:J('ボタンをタップするだけで点数と判定が出ます。rTM・AT の投与量も計算できます。','Tap the options to score. Dosing for rTM and antithrombin included.'),
+ pts:J('点','pts'),score:J('合計','Total'),reset:J('リセット','Reset'),more:J('詳細','Details'),less:J('閉じる','Close'),
+ foot:J('本アプリは診療判断の補助です。投与にあたっては最新の添付文書と施設の基準を必ず確認してください。','For clinical decision support only. Always confirm against the current package insert and local protocols.')
+};
+const TABS=[['jaam','JAAM-2'],['tx',J('リコモジュリン・AT','rTM / AT dosing')],['sofa','SOFA'],['gcs','GCS'],['sic','SIC'],['isth','ISTH'],['ev',J('エビデンス','Evidence')]];
+const o=(t,p)=>({t,p});
+const S={
+sofa:{max:24,name:'SOFA',desc:J('6臓器を0〜4点で評価。感染症が疑われ、ベースラインから2点以上上昇すれば敗血症（Sepsis-3）。','Six organs scored 0 to 4. In suspected infection, an acute rise of 2 or more defines sepsis (Sepsis-3).'),
+ items:[
+  {id:'resp',n:J('呼吸','Respiration'),u:'PaO₂/FiO₂ mmHg',o:[o('≥ 400',0),o('< 400',1),o('< 300',2),o(J('< 200 + 呼吸補助','< 200 + support'),3),o(J('< 100 + 呼吸補助','< 100 + support'),4)]},
+  {id:'coag',n:J('凝固','Coagulation'),u:J('血小板 ×10³/µL','Platelets ×10³/µL'),o:[o('≥ 150',0),o('< 150',1),o('< 100',2),o('< 50',3),o('< 20',4)]},
+  {id:'liver',n:J('肝','Liver'),u:J('ビリルビン mg/dL','Bilirubin mg/dL'),o:[o('< 1.2',0),o('1.2-1.9',1),o('2.0-5.9',2),o('6.0-11.9',3),o('≥ 12.0',4)]},
+  {id:'cv',n:J('循環','Cardiovascular'),u:'µg/kg/min',o:[o('MAP ≥ 70',0),o('MAP < 70',1),o(J('DOA ≤ 5 または DOB','DOA ≤ 5 or any DOB'),2),o(J('DOA > 5 / Ad ≤ 0.1 / NA ≤ 0.1','DOA > 5 / Epi ≤ 0.1 / NE ≤ 0.1'),3),o(J('DOA > 15 / Ad > 0.1 / NA > 0.1','DOA > 15 / Epi > 0.1 / NE > 0.1'),4)]},
+  {id:'cns',n:J('中枢神経','CNS'),u:'GCS',o:[o('15',0),o('13-14',1),o('10-12',2),o('6-9',3),o('< 6',4)]},
+  {id:'renal',n:J('腎','Renal'),u:J('Cr mg/dL または尿量','Cr mg/dL or urine output'),o:[o('< 1.2',0),o('1.2-1.9',1),o('2.0-3.4',2),o(J('3.5-4.9 / 尿量 < 500 mL/日','3.5-4.9 / UO < 500 mL/d'),3),o(J('≥ 5.0 / 尿量 < 200 mL/日','≥ 5.0 / UO < 200 mL/d'),4)]}]},
+gcs:{max:15,name:'GCS',desc:J('Glasgow Coma Scale。開眼（E）・発語（V）・運動（M）の最良反応を合計する（3〜15点）。8点以下は重症で、気道確保を検討する目安。','Glasgow Coma Scale. Sum of best eye (E), verbal (V) and motor (M) responses, 3 to 15. A score of 8 or less is severe and prompts airway assessment.'),
+ items:[
+  {id:'e',n:J('開眼 E','Eye opening E'),u:'',o:[o(J('自発的に開眼','Spontaneous'),4),o(J('呼びかけで開眼','To voice'),3),o(J('痛み刺激で開眼','To pain'),2),o(J('開眼しない','None'),1)]},
+  {id:'v',n:J('発語 V','Verbal V'),u:'',o:[o(J('見当識あり','Oriented'),5),o(J('混乱した会話','Confused'),4),o(J('不適当な言葉','Inappropriate words'),3),o(J('理解不能な音声','Incomprehensible sounds'),2),o(J('発語なし','None'),1),o(J('挿管・気切（VT）','Intubated (VT)'),1)],note:J('VT はこのアプリでは1点として計算する。SOFA と DPC 様式1では「挿管していないと仮定して」V を評価し、仮定が難しければ DPC では SOFA の5桁目（中枢神経）を「9（不明）」とする。','VT is counted as 1 here. For SOFA and DPC, rate V as if not intubated, or enter 9 (unknown) for the CNS digit in DPC.')},
+  {id:'m',n:J('運動 M','Motor M'),u:'',o:[o(J('命令に従う','Obeys commands'),6),o(J('疼痛部位に手をもってくる','Localises pain'),5),o(J('逃避屈曲','Normal flexion / withdrawal'),4),o(J('異常屈曲（除皮質硬直）','Abnormal flexion (decorticate)'),3),o(J('伸展（除脳硬直）','Extension (decerebrate)'),2),o(J('動かない','None'),1)]}]},
+sic:{max:6,name:'SIC',desc:J('Sepsis-induced coagulopathy（ISTH, Iba 2017）。合計4点以上、かつ血小板＋PT-INRが2点を超えるとSIC。抗凝固療法の対象を早く拾う目的で作られた基準。','Sepsis-induced coagulopathy (ISTH, Iba 2017). SIC when total ≥ 4 and platelet + PT-INR > 2.'),
+ items:[
+  {id:'plt',n:J('血小板数','Platelet count'),u:'×10³/µL',o:[o('≥ 150',0),o('100-149',1),o('< 100',2)]},
+  {id:'inr',n:'PT-INR',u:'',o:[o('≤ 1.2',0),o('> 1.2',1),o('> 1.4',2)]},
+  {id:'sofa4',n:J('SOFA（4項目）','SOFA (4 items)'),u:J('呼吸・循環・肝・腎の合計','resp + CV + liver + renal'),o:[o('0',0),o('1',1),o('≥ 2',2)],link:1}]},
+isth:{max:8,name:'ISTH overt DIC',desc:J('DICを起こしうる基礎疾患がある場合に使用。5点以上で overt DIC。5点未満なら1〜2日ごとに再評価。','Use only with an underlying disorder known to cause DIC. ≥ 5 is overt DIC, otherwise repeat in 1 to 2 days.'),
+ items:[
+  {id:'plt',n:J('血小板数','Platelet count'),u:'×10³/µL',o:[o('> 100',0),o('50-100',1),o('< 50',2)]},
+  {id:'fm',n:J('フィブリン関連マーカー','Fibrin-related marker'),u:J('D-ダイマー / FDP','D-dimer / FDP'),o:[o(J('上昇なし','No increase'),0),o(J('中等度上昇','Moderate'),2),o(J('著明上昇','Strong'),3)],note:J('中等度・著明のカットオフは原著で規定されておらず、施設の測定系で決める。','Cut-offs for moderate and strong are not defined in the original and depend on the local assay.')},
+  {id:'pt',n:J('PT 延長','PT prolongation'),u:J('秒','sec'),o:[o('< 3',0),o('3-6',1),o('> 6',2)]},
+  {id:'fib',n:J('フィブリノゲン','Fibrinogen'),u:'g/L',o:[o(J('> 1.0（100 mg/dL）','> 1.0 (100 mg/dL)'),0),o(J('≤ 1.0（100 mg/dL）','≤ 1.0 (100 mg/dL)'),1)]}]},
+jaam:{max:7,name:'JAAM-2 DIC',desc:J('JAAM DIC基準からSIRSを除いた改訂版（Yamakawa 2024）。3点以上でDIC。','JAAM DIC criteria without SIRS (Yamakawa 2024). DIC at ≥ 3.'),
+ items:[
+  {id:'plt',n:J('血小板数','Platelet count'),u:'×10³/µL',o:[o('≥ 120',0),o('80-119',1),o('< 80',3)]},
+  {id:'drop',n:J('血小板 24時間の減少率','Platelet fall within 24 h'),u:'',o:[o(J('なし / ≤ 30%','None / ≤ 30%'),0),o('> 30%',1),o('> 50%',3)],note:J('血小板数と減少率は高いほうの点数を採用（同時加算しない）。','Count and fall are not added. The higher of the two is used.')},
+  {id:'pt',n:J('PT 比','PT ratio'),u:'',o:[o('< 1.2',0),o('≥ 1.2',1)]},
+  {id:'fdp',n:'FDP',u:'µg/mL',o:[o('< 10',0),o('10-24',1),o('≥ 25',3)]}]}
+};
+const EV=[
+ {tag:'Sepsis-3',t:J('敗血症の新定義 Sepsis-3（2016）','Sepsis-3 definitions (2016)'),
+  p:J('敗血症を「感染に対する制御不能な宿主反応による、生命を脅かす臓器障害」と定義し直した。臓器障害は SOFA 2点以上の急性上昇で判定する。ICU外では qSOFA 2項目以上で死亡リスクが高い患者を拾える、と提案された。','Redefined sepsis as life-threatening organ dysfunction from a dysregulated host response to infection, operationalised as an acute SOFA rise ≥ 2. qSOFA ≥ 2 was proposed to flag high-risk patients outside the ICU.'),
+  c:'Singer M, et al. JAMA. 2016;315:801-810.',u:'https://doi.org/10.1001/jama.2016.0287'},
+ {tag:'SSC 2021',t:J('qSOFA を単独のスクリーニングに使わない','Do not use qSOFA alone for screening'),
+  p:J('SSCG 2021 は、SIRS・NEWS・MEWS と比べて qSOFA を単独のスクリーニングツールとして使わないよう推奨した。qSOFA は特異度は高いが感度が低く、陰性でも敗血症は否定できない。','SSC 2021 recommends against qSOFA as a single screening tool compared with SIRS, NEWS or MEWS. It is specific but insensitive.'),
+  c:'Evans L, et al. Intensive Care Med. 2021;47:1181-1247.',u:'https://doi.org/10.1007/s00134-021-06506-y'},
+ {tag:'SOFA',t:J('SOFA スコアの原著（1996）','The original SOFA score (1996)'),
+  p:J('ESICM の会議で作られた臓器障害の記述スコア。6臓器を0〜4点で評価し、経時的な変化を追うことを目的とした。','A consensus score from ESICM to describe organ dysfunction over time, six organs scored 0 to 4.'),
+  c:'Vincent JL, et al. Intensive Care Med. 1996;22:707-710.',u:'https://doi.org/10.1007/BF01709751'},
+ {tag:'GCS',t:J('Glasgow Coma Scale の原著（1974）','The Glasgow Coma Scale (1974)'),
+  p:J('頭部外傷などで意識障害の程度を記録するために作られた。開眼・発語・運動の3要素を別々に記録することで、観察者が変わっても再現しやすいことを狙った。現在の合計点（3〜15点）の形は後年に定着したもの。','Designed to record the depth of impaired consciousness with three separately recorded responses, for reliability across observers. The 3 to 15 total came into use later.'),
+  c:'Teasdale G, Jennett B. Lancet. 1974;2:81-84.',u:'https://pubmed.ncbi.nlm.nih.gov/4136544/'},
+ {tag:'SOFA-2',t:J('SOFA-2 の開発と検証（2025）','Development and validation of SOFA-2 (2025)'),
+  p:J('30年ぶりの SOFA 改訂。9か国 1,319 ICU、334万例のデータで作成・検証した。6臓器・0〜4点の形は保ち、昇圧薬や呼吸補助など現在の治療に合わせて項目と基準値を見直した。ICU 死亡の予測能は AUROC 0.79（従来 SOFA 0.77）。敗血症の定義に正式に組み込まれたかは未確認。','First revision in 30 years, built on 3.34 million ICU patients from 9 countries. Same 6 organs and 0 to 4 scale, with updated variables and thresholds. AUROC 0.79 vs 0.77 for ICU mortality.'),
+  c:'Ranzani OT, et al. JAMA. 2025;334:2090-2103.',u:'https://doi.org/10.1001/jama.2025.20516'},
+ {tag:'ISTH',t:J('ISTH overt DIC 診断基準（2001）','ISTH overt DIC score (2001)'),
+  p:J('血小板数、フィブリン関連マーカー、PT延長、フィブリノゲンの4項目。5点以上を overt DIC とする。特異度が高い一方、敗血症では診断時点ですでに進行していることが多く、早期介入には向きにくい。','Four items, overt DIC at ≥ 5. Highly specific but often positive only late in sepsis.'),
+  c:'Taylor FB Jr, et al. Thromb Haemost. 2001;86:1327-1330.',u:'https://pubmed.ncbi.nlm.nih.gov/11816725/'},
+ {tag:'SIC',t:J('SIC 基準の提唱（2017）','Sepsis-induced coagulopathy criteria (2017)'),
+  p:J('rTM 使用例 1,498例の国内データから、血小板数・PT比・SOFA の3項目で作られた。4点以上を SIC とし、28日死亡率は JAAM DIC より高い集団を同定した（38.4% vs 34.7%）。ISTH は2019年に「まず SIC で拾い、次に overt DIC を評価する」2段階の運用を提案している。','Derived from 1,498 Japanese rTM-treated patients. SIC ≥ 4 identified a group with higher 28-day mortality than JAAM DIC (38.4% vs 34.7%).'),
+  c:'Iba T, et al. BMJ Open. 2017;7:e017046.',u:'https://doi.org/10.1136/bmjopen-2017-017046'},
+ {tag:'JAAM',t:J('JAAM DIC 診断基準（2006）','JAAM DIC criteria (2006)'),
+  p:J('日本救急医学会の基準。SIRS、血小板数（減少率を含む）、PT比、FDP で評価し、4点以上で DIC。ISTH より早い段階で DIC を拾える。','Japanese Association for Acute Medicine criteria using SIRS, platelets (including the fall), PT ratio and FDP. DIC at ≥ 4. Detects DIC earlier than ISTH.'),
+  c:'Gando S, et al. Crit Care Med. 2006;34:625-631.',u:'https://pubmed.ncbi.nlm.nih.gov/16521260/'},
+ {tag:'JAAM-2',t:J('JAAM-2 DIC 基準（2024）','JAAM-2 DIC criteria (2024)'),
+  p:J('Sepsis-3 で SIRS が定義から外れたことを受け、JAAM 基準から SIRS を除き、カットオフを3点以上とした。国内3コホート（2,154例、1,065例、608例）で、死亡予測能と抗凝固療法の対象選択は旧 JAAM とほぼ同等だった。','SIRS removed and cut-off set at ≥ 3. In three Japanese cohorts, prognostic value and selection for anticoagulation were nearly identical to the original JAAM.'),
+  c:'Yamakawa K, et al. Thromb Haemost. 2024;124:1003-1012.',u:'https://doi.org/10.1055/s-0044-1786808'},
+ {tag:'rTM',t:J('rTM 第III相試験：ヘパリンとの比較（2007）','rTM phase III vs heparin (2007)'),
+  p:J('造血器悪性腫瘍または感染症に伴う DIC 234例で、rTM（0.06 mg/kg = 380 U/kg、30分、1日1回、6日間）と低用量ヘパリンを比較した。DIC 離脱率は 66.1% vs 49.9% で rTM が優れ、7日以内の出血関連有害事象も少なかった（43.1% vs 56.5%）。','234 patients with DIC from haematologic malignancy or infection. DIC resolution 66.1% vs 49.9%, fewer bleeding events (43.1% vs 56.5%).'),
+  c:'Saito H, et al. J Thromb Haemost. 2007;5:31-41.',u:'https://doi.org/10.1111/j.1538-7836.2006.02267.x'},
+ {tag:'rTM',t:J('SCARLET 試験（2019）','SCARLET trial (2019)'),
+  p:J('敗血症関連凝固障害 800例の国際 RCT。28日死亡率は rTM 26.8% vs プラセボ 29.4% で有意差なし（P = .32）。重篤な大出血は 5.8% vs 4.0%。登録後にヘパリン併用や凝固障害の改善例が多く含まれたことが議論となり、対象を絞った SCARLET-2 が進行している。','800 patients. 28-day mortality 26.8% vs 29.4% (P = .32). Serious major bleeding 5.8% vs 4.0%.'),
+  c:'Vincent JL, et al. JAMA. 2019;321:1993-2002.',u:'https://doi.org/10.1001/jama.2019.5358'},
+ {tag:'AT',t:J('KyberSept 試験（2001）','KyberSept trial (2001)'),
+  p:J('重症敗血症 2,314例で高用量 AT（4日間で計30,000 IU）を検証。28日死亡率は 38.9% vs 38.7% で差がなかった。ヘパリン併用例で出血が増えた。ヘパリン非併用かつ DIC 合併例では効果が示唆され、日本の「DIC に絞った AT 補充」の根拠の一つになっている。','High-dose AT in 2,314 patients. No mortality difference (38.9% vs 38.7%). More bleeding with heparin. Possible benefit in DIC without heparin.'),
+  c:'Warren BL, et al. JAMA. 2001;286:1869-1878.',u:'https://doi.org/10.1001/jama.286.15.1869'},
+ {tag:'AT',t:J('JAAM DIC 患者への AT 補充 RCT（2013）','AT in septic DIC, JAAM RCT (2013)'),
+  p:J('AT 活性 50〜80% の敗血症性 DIC 60例を、AT 30 IU/kg/日 × 3日間と無治療に割り付けた。3日目の DIC 離脱率と DIC スコアは AT 群で良好で、大出血は認めなかった。SOFA は改善しなかった。','60 patients with AT 50 to 80%. 30 IU/kg/day for 3 days improved DIC recovery without major bleeding. SOFA unchanged.'),
+  c:'Gando S, et al. Crit Care. 2013;17:R297.',u:'https://doi.org/10.1186/cc13163'},
+ {tag:'Guideline',t:J('日本血栓止血学会 DIC 診療ガイドライン 2024（敗血症）','JSTH DIC guideline 2024: sepsis'),
+  p:J('敗血症性 DIC に対し AT 補充と rTM 投与をいずれも推奨（GRADE 1B）。ヘパリンと蛋白分解酵素阻害薬はエビデンス不足で明確な推奨なし。診断は JAAM-2、ISTH overt、SIC、JSTH 基準の特性を理解して選ぶよう求めている。','Recommends both AT and rTM for septic DIC (GRADE 1B). No clear recommendation for heparin or protease inhibitors.'),
+  c:'Yamakawa K, et al. Int J Hematol. 2025;121:592-604.',u:'https://doi.org/10.1007/s12185-024-03896-9'}
+];
+let st={lang:'ja',tab:'jaam',sel:{},base:0,wt:60,renal:0,atAct:0,atProd:0,sbp:'',dbp:''};
+const mapv=()=>{const a=parseFloat(st.sbp),b=parseFloat(st.dbp);return a>0&&b>0?(a+2*b)/3:null};
+const mapTxt=()=>{const m=mapv();return m==null?'—':Math.round(m)+' mmHg'};
+try{const s=JSON.parse(localStorage.getItem('sdic')||'null');if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem('sdic',JSON.stringify(st))}catch(e){}};
+const t=x=>x==null?'':typeof x==='string'?x:(x[st.lang]??x.ja);
+const $=id=>document.getElementById(id);
+const sel=(k,i)=>(st.sel[k]||{})[i]||0;
+const pt=(k,i)=>{const it=S[k].items.find(x=>x.id===i);return it.o[sel(k,i)].p};
+const fmt=n=>Math.round(n).toLocaleString(st.lang==='ja'?'ja-JP':'en-US');
+
+function calc(k){
+ if(k==='jaam'){const pl=Math.max(pt('jaam','plt'),pt('jaam','drop'));const j2=pl+pt('jaam','pt')+pt('jaam','fdp');return{s:j2,pl}}
+ if(k==='sic'){const a=pt('sic','plt')+pt('sic','inr');return{s:a+pt('sic','sofa4'),core:a}}
+ return{s:S[k].items.reduce((a,x)=>a+pt(k,x.id),0)};
+}
+function verdict(k){
+ const r=calc(k),s=r.s,L=st.lang==='ja';
+ if(k==='gcs')return s>=15?['ok',J('意識清明','Normal'),J('E4V5M6。','E4V5M6.')]:s>=13?['ok',J('軽症（13〜14）','Mild (13-14)'),J('軽度の意識障害。','Mild impairment.')]:s>=9?['warn',J('中等症（9〜12）','Moderate (9-12)'),J('経時的に再評価し、原因を検索する。','Reassess often and look for the cause.')]:['bad',J('重症（8以下）','Severe (≤ 8)'),J('気道確保の必要性を評価する。','Assess the need for airway protection.')];
+ if(k==='sofa'){const d=s-st.base;return d>=2?['bad',J('ΔSOFA +'+d+' 敗血症','ΔSOFA +'+d+' sepsis'),J('感染症が疑われ、ベースラインから2点以上の上昇。Sepsis-3 の敗血症に該当。','Acute rise ≥ 2 with suspected infection meets Sepsis-3.')]:['ok',J('ΔSOFA +'+Math.max(d,0),'ΔSOFA +'+Math.max(d,0)),J('ベースラインからの上昇は2点未満。','Rise from baseline below 2.')]}
+ if(k==='sic')return(s>=4&&r.core>2)?['bad',J('SIC あり','SIC present'),J('抗凝固療法の適応を検討。ISTH overt DIC も評価する。','Consider anticoagulation and assess ISTH overt DIC.')]:s>=4?['warn',J('合計4点以上だが SIC 非該当','≥ 4 but not SIC'),J('血小板＋PT-INR が2点以下のため SIC の条件を満たさない。','Platelet + PT-INR ≤ 2, so criteria not met.')]:['ok',J('SIC なし','No SIC'),J('経時的に再評価する。','Reassess over time.')];
+ if(k==='isth')return s>=5?['bad',J('Overt DIC','Overt DIC'),J('基礎疾患の治療を優先し、抗凝固療法を検討。','Treat the cause and consider anticoagulation.')]:['ok',J('Overt DIC ではない','Not overt DIC'),J('Non-overt DIC の可能性あり。1〜2日後に再評価。','Possible non-overt DIC. Repeat in 1 to 2 days.')];
+ if(k==='jaam')return s>=3?['bad',J('JAAM-2 DIC','JAAM-2 DIC'),J('DIC と診断。AT 活性を測り、rTM・AT の適応を検討。','DIC. Measure AT activity and consider rTM or AT.')]:['ok',J('DIC ではない','No DIC'),J('3点未満。翌日以降に再評価。','Below 3. Reassess daily.')];
+}
+function ring(s,max,v){
+ const R=52,C=2*Math.PI*R,f=Math.min(s/max,1);
+ return `<svg class="ring" viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="64" cy="64" r="${R}" fill="none" stroke="var(--${v})" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" stroke-opacity="${f?1:0}" transform="rotate(-90 64 64)" style="transition:stroke-dasharray .3s"/><text x="64" y="70" text-anchor="middle" font-size="40" font-weight="800">${s}</text><text x="64" y="94" text-anchor="middle" font-size="13" fill="var(--mute)" style="fill:var(--mute)">/ ${max}</text></svg>`;
+}
+function itemHTML(k,it){
+ const cur=sel(k,it.id);
+ const name=it.n;
+ let extra='';
+ if(k==='sofa'&&it.id==='cv'){extra=`<div class="mapcalc"><span class="iname" style="font-size:14px">${t(J('MAP 計算','MAP calculator'))}</span><label>${t(J('収縮期','SBP'))}<input id="sbp" class="num" inputmode="numeric" value="${st.sbp}" placeholder="120"></label><label>${t(J('拡張期','DBP'))}<input id="dbp" class="num" inputmode="numeric" value="${st.dbp}" placeholder="70"></label><span class="mapout">MAP = <b class="num" id="mapout">${mapTxt()}</b></span></div><p class="inote">${t(J('MAP =（収縮期 + 2 × 拡張期）÷ 3。昇圧薬を使っていなければ、MAP 70 以上 / 未満を自動で選ぶ。','MAP = (SBP + 2 × DBP) / 3. Without vasopressors, ≥ 70 or < 70 is selected automatically.'))}</p>`}
+ if(it.link){const n=['resp','cv','liver','renal'].reduce((a,i)=>a+pt('sofa',i),0);extra=`<button class="mini" data-link="${n}">↻ ${t(J('SOFA タブから反映','Use SOFA tab'))}（${n}${t(UI.pts)}）</button>`}
+ return `<div class="item"><div class="ihead"><div class="iname">${t(name)}<span class="iunit">${t(it.u)}</span></div><div class="ipts num">${it.o[cur].p} ${t(UI.pts)}</div></div>
+ <div class="opts n${it.o.length}" role="radiogroup" aria-label="${t(name)}">${it.o.map((x,i)=>`<button class="opt${i===cur?' on':''}" role="radio" aria-checked="${i===cur}" data-k="${k}" data-i="${it.id}" data-v="${i}"><span>${t(x.t)}</span><span class="p">+${x.p}</span></button>`).join('')}</div>
+ ${it.note?`<p class="inote">${t(it.note)}</p>`:''}${extra}</div>`;
+}
+function resultHTML(k){
+ const r=calc(k),[v,h,d]=verdict(k);
+ let list='';
+ if(k==='gcs'){const vt=sel('gcs','v')===5;list=`<ul class="rlist"><li>${t(J('内訳','Breakdown'))}<b>E${pt('gcs','e')} V${vt?'T':pt('gcs','v')} M${pt('gcs','m')}</b></li><li>SOFA ${t(J('中枢神経','CNS'))}<b>${[15,13,10,6,0].findIndex(x=>r.s>=x)} ${t(UI.pts)}</b></li></ul>`}
+ else if(k==='sofa'){const code=S.sofa.items.map(x=>pt('sofa',x.id)).join('');list=`<ul class="rlist"><li>${t(J('DPC 様式1（6桁）','DPC form 1 (6 digits)'))}<b class="num" style="letter-spacing:.08em">${code}</b></li></ul><button class="mini" data-copy="${code}">${t(J('6桁をコピー','Copy code'))}</button><p class="inote">${t(J('順番は 呼吸・凝固・肝・循環・中枢神経・腎。1日のうち合計が最も高い時点の値を入れ、不明な項目は「9」。','Order: resp, coag, liver, CV, CNS, renal. Use the worst time point of the day. Unknown digit = 9.'))}</p><div class="bars">${S.sofa.items.map(x=>`<div class="bar"><span>${t(x.n)}</span><div class="track"><div class="fill" style="width:${pt('sofa',x.id)*25}%"></div></div><b class="num">${pt('sofa',x.id)}</b></div>`).join('')}</div>`}
+ else if(k==='jaam'){list=`<ul class="rlist"><li>${t(J('血小板（高いほう）','Platelets (higher)'))}<b>${r.pl}</b></li><li>PT${t(J('比',' ratio'))}<b>${pt('jaam','pt')}</b></li><li>FDP<b>${pt('jaam','fdp')}</b></li></ul>`}
+ else if(k==='sic'){list=`<ul class="rlist"><li>${t(J('血小板＋PT-INR','Platelet + PT-INR'))}<b>${r.core} ${r.core>2?'> 2 ✓':'≤ 2'}</b></li></ul>`}
+ return `<div class="res" id="res"><div class="ringbox">${ring(r.s,S[k].max,v)}<div><p class="rlbl">${S[k].name} ${t(UI.score)}</p><span class="verdict v-${v}">${t(h)}</span></div><button class="more" id="more">${t(UI.more)}</button></div><p class="rtxt">${t(d)}</p>${list}<button class="reset" id="reset">${t(UI.reset)}</button></div>`;
+}
+function stepper(id,val,lbl,unit){return `<div class="row"><span class="iname">${lbl}</span><div class="step"><button data-st="${id}" data-d="-1" aria-label="-">−</button><input id="${id}" class="num" inputmode="decimal" value="${val}"><button data-st="${id}" data-d="1" aria-label="+">+</button></div><span class="iunit">${unit}</span></div>`}
+function chips(name,opts,cur){return `<div class="opts n${opts.length}" role="radiogroup">${opts.map((x,i)=>`<button class="opt${i===cur?' on':''}" role="radio" aria-checked="${i===cur}" data-c="${name}" data-v="${i}"><span>${t(x[0])}</span><span class="p">${t(x[1]||'')}</span></button>`).join('')}</div>`}
+function vials(dose,big,small){const need=Math.ceil(dose/small)*small,nb=Math.floor(need/big),ns=(need-nb*big)/small;return{need,nb,ns}}
+function txHTML(){
+ const w=+st.wt||0,L=st.lang==='ja';
+ const u=st.renal?130:380,rd=w*u,rv=Math.ceil(rd/12800);
+ const rtm=`<div class="dose"><h3>${t(J('rTM（トロンボモデュリン アルファ）','rTM (thrombomodulin alfa)'))}</h3><p class="desc" style="margin:0">${t(J('リコモジュリン® 12,800 U/V','Recomodulin® 12,800 U/vial'))}</p>
+ <div style="margin-top:12px">${chips('renal',[[J('腎機能 通常','Normal renal function'),'380 U/kg'],[J('重篤な腎機能障害','Severe renal impairment'),'130 U/kg']],st.renal)}</div>
+ <p class="big num">${fmt(rd)}<small>U / ${t(J('日','day'))}</small></p>
+ <dl class="kv"><dt>${t(J('用量','Dose'))}</dt><dd class="num">${u} U/kg × ${w} kg${st.renal?'':' (= 0.06 mg/kg)'}</dd>
+ <dt>${t(J('必要V数','Vials needed'))}</dt><dd class="num">${fmt(rd)} U ÷ 12,800 U = <b>${(rd/12800).toFixed(2)} V</b> ${t(J('（','('))}${t(J('開封','open'))} ${rv} V${t(J('）',')'))}</dd>
+ <dt>${t(J('溶解','Reconstitution'))}</dt><dd>${t(J('1V あたり生理食塩液 2 mL（6,400 U/mL）','2 mL normal saline per vial (6,400 U/mL)'))}</dd>
+ <dt>${t(J('採取量','Volume'))}</dt><dd class="num">${(rd/12800).toFixed(2)} V × 2 mL = <b>${(rd/12800*2).toFixed(1)} mL</b></dd>
+ <dt>${t(J('実際の吸い方','In practice'))}</dt><dd class="num">${(()=>{const full=Math.floor(rd/12800),rem=Math.round((rd/12800-full)*20)/10,a=[];if(full)a.push(full===1?t(J('1本目 2 mL（全量）','vial 1: 2 mL (all)')):t(J(`2 mL × ${full}本（全量）`,`2 mL × ${full} vials (all)`)));if(rem>0)a.push(full?t(J(`${full+1}本目から ${rem} mL`,`vial ${full+1}: ${rem} mL`)):t(J(`1本目から ${rem} mL`,`vial 1: ${rem} mL`)));return a.join(' ＋ ')})()}</dd>
+ <dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、約30分かけて点滴静注','Once daily, IV over about 30 min'))}</dd>
+ <dt>${t(J('期間','Duration'))}</dt><dd>${t(J('第III相試験は6日間。DIC 離脱と出血を見て判断','6 days in the phase III trial. Judge by DIC resolution and bleeding'))}</dd></dl>
+ ${st.renal?`<div class="infobox">${t(J('透析患者など重篤な腎機能障害では排泄が遅れるため、130 U/kg への減量を考慮する（添付文書）。','In severe renal impairment such as dialysis, consider reducing to 130 U/kg (package insert).'))}</div>`:''}
+ <div class="warnbox"><b>${t(J('禁忌','Contraindications'))}</b><ul>${[J('頭蓋内出血','Intracranial haemorrhage'),J('肺出血','Pulmonary haemorrhage'),J('消化管出血（継続的な吐血・下血、消化管潰瘍による出血）','GI bleeding (ongoing haematemesis or melaena, ulcer bleeding)'),J('妊婦または妊娠している可能性のある女性','Pregnancy or possible pregnancy'),J('本剤成分に対する過敏症の既往','Hypersensitivity to the product')].map(x=>`<li>${t(x)}</li>`).join('')}</ul></div></div>`;
+ const P=st.atProd;let atBody='';
+ if(P===0){const d30=w*30,v=vials(Math.max(d30,0),1500,500);atBody=`<p class="big num">1,500<small>${t(J('単位 / 日','U / day'))}</small></p><dl class="kv"><dt>${t(J('体重換算','By weight'))}</dt><dd class="num">30 U/kg × ${w} kg = ${fmt(d30)} U</dd><dt>${t(J('バイアル例','Vials'))}</dt><dd class="num">${t(J('固定量','fixed'))}: 1,500 U × 1 · ${t(J('体重換算','by weight'))}: ${v.nb?`1,500 U × ${v.nb}`:''}${v.nb&&v.ns?' + ':''}${v.ns?`500 U × ${v.ns}`:''}</dd><dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、緩徐に静注または点滴静注','Once daily, slow IV or infusion'))}</dd><dt>${t(J('製剤','Products'))}</dt><dd>${t(J('ノイアート®、献血ノンスロン®（500 / 1,500 単位）','Neuart®, Nonthron® (500 / 1,500 U)'))}</dd></dl>`}
+ if(P===1){const a=w*40,b=w*60;atBody=`<p class="big num">${fmt(a)}-${fmt(b)}<small>${t(J('単位 / 日','U / day'))}</small></p><dl class="kv"><dt>${t(J('用量','Dose'))}</dt><dd class="num">40-60 U/kg × ${w} kg</dd><dt>${t(J('対象','Use'))}</dt><dd>${t(J('産科的・外科的 DIC などで緊急処置として使う場合（血漿由来製剤）','Obstetric or surgical DIC needing urgent correction (plasma-derived)'))}</dd><dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、静注または点滴静注','Once daily, IV'))}</dd></dl>`}
+ if(P===2){const d=w*36,mx=w*72,v=vials(d,1800,600);atBody=`<p class="big num">${fmt(d)}<small>IU / ${t(J('日','day'))}</small></p><dl class="kv"><dt>${t(J('用量','Dose'))}</dt><dd class="num">36 IU/kg × ${w} kg</dd><dt>${t(J('最大','Maximum'))}</dt><dd class="num">72 IU/kg = ${fmt(mx)} IU / ${t(J('日','day'))}</dd><dt>${t(J('バイアル例','Vials'))}</dt><dd class="num">${v.nb?`1,800 IU × ${v.nb}`:''}${v.nb&&v.ns?' + ':''}${v.ns?`600 IU × ${v.ns}`:''} (${fmt(v.need)} IU)</dd><dt>${t(J('投与法','Route'))}</dt><dd>${t(J('1日1回、緩徐に静注または点滴静注','Once daily, slow IV or infusion'))}</dd><dt>${t(J('製剤','Product'))}</dt><dd>${t(J('アコアラン®（遺伝子組換え、600 / 1,800 IU）','Acoalan® (recombinant, 600 / 1,800 IU)'))}</dd></dl>`}
+ const actMsg=[['ok',J('AT 活性 ≤ 70%：投与対象','AT ≤ 70%: eligible')],['bad',J('AT 活性 > 70%：適応外。補充は行わない','AT > 70%: not indicated')],['warn',J('AT 活性を測定してから判断','Measure AT activity first')]][st.atAct];
+ const at=`<div class="dose"><h3>${t(J('アンチトロンビン（AT）','Antithrombin (AT)'))}</h3><p class="desc" style="margin:0">${t(J('投与条件：DIC かつ AT 活性 70% 以下','Indication: DIC with AT activity ≤ 70%'))}</p>
+ <div style="margin-top:12px">${chips('atAct',[['≤ 70%',''],['> 70%',''],[J('未測定','Not measured'),'']],st.atAct)}</div>
+ <p style="margin-top:10px"><span class="verdict v-${actMsg[0]}">${t(actMsg[1])}</span></p>
+ <div style="margin-top:14px">${chips('atProd',[[J('血漿由来 標準','Plasma-derived'),'1,500 U or 30 U/kg'],[J('血漿由来 緊急','Plasma-derived, urgent'),'40-60 U/kg'],[J('アコアラン','Acoalan'),'36 IU/kg']],P)}</div>
+ ${st.atAct===1?'':atBody}
+ <div class="infobox"><ul>${[J('敗血症性 DIC の国内 RCT では 30 IU/kg/日 × 3日間で DIC 離脱が改善した（Gando 2013）。','Japanese RCT in septic DIC used 30 IU/kg/day for 3 days (Gando 2013).'),J('血漿由来製剤の添付文書は「ヘパリンの持続点滴静注のもとに」投与と記載。一方、KyberSept ではヘパリン併用で出血が増えており、敗血症ではヘパリンを併用しない運用が多い。','The plasma-derived label states use under continuous heparin. KyberSept showed more bleeding with heparin, so heparin is often avoided in sepsis.'),J('投与後は AT 活性を再測定し、継続を判断する。','Recheck AT activity to decide on continuation.')].map(x=>`<li>${t(x)}</li>`).join('')}</ul></div></div>`;
+ const side=`<div class="res" id="res"><p class="rlbl" style="display:block">${t(J('本日の投与量','Daily dose'))} · ${w} kg</p><ul class="rlist" style="display:block;margin-top:6px"><li>rTM<b>${fmt(rd)} U · ${(rd/12800).toFixed(2)} V · ${(rd/12800*2).toFixed(1)} mL</b></li><li>AT<b>${st.atAct===1?t(J('適応外','n/a')):P===0?'1,500 U':P===1?fmt(w*40)+'-'+fmt(w*60)+' U':fmt(w*36)+' IU'}</b></li></ul></div>`;
+ return `<div class="grid"><section class="sheet"><h2>${t(J('rTM・AT 投与','rTM and AT dosing'))}</h2><p class="desc">${t(J('体重を入れると投与量を計算する。','Enter body weight to calculate doses.'))}</p><div class="item">${stepper('wt',st.wt,t(J('体重','Body weight')),'kg')}</div>${rtm}${at}</section><aside>${side}</aside></div>`;
+}
+function evHTML(){return `<section><h2 style="font-size:26px">${t(J('エビデンス','Evidence'))}</h2><p class="desc">${t(J('各スコアと抗凝固療法の根拠となる主要論文。数値は原著の抄録から。','Key papers behind each score and therapy. Figures are taken from the original abstracts.'))}</p><div class="ev">${EV.map(e=>`<article class="evc"><span class="tag">${e.tag}</span><h3>${t(e.t)}</h3><p>${t(e.p)}</p><p class="cite">${e.c} <a href="${e.u}" target="_blank" rel="noopener">${e.u.replace('https://','')}</a></p></article>`).join('')}</div></section>`}
+function render(){
+ document.documentElement.lang=st.lang;
+ $('ttl').textContent=t(UI.ttl);$('lead').textContent=t(UI.lead);document.title=t(UI.ttl);
+ $('l-ja').className=st.lang==='ja'?'on':'';$('l-en').className=st.lang==='en'?'on':'';
+ $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}" class="${k===st.tab?'on':''}">${t(n)}</button>`).join('');
+ const k=st.tab;let h;
+ if(k==='tx')h=txHTML();else if(k==='ev')h=evHTML();
+ else{const s=S[k];h=`<div class="grid"><section class="sheet"><h2>${s.name}</h2><p class="desc">${t(s.desc)}</p>${k==='sofa'?`<div class="infobox" style="margin:0 0 14px"><b>${t(J('敗血症の定義（Sepsis-3, 2016）','Sepsis definition (Sepsis-3, 2016)'))}</b><ul>${[J('敗血症：感染症に対する制御不能な宿主反応による、生命を脅かす臓器障害。','Sepsis: life-threatening organ dysfunction caused by a dysregulated host response to infection.'),J('臓器障害の基準：感染症が疑われ、SOFA がベースラインから2点以上急上昇。既知の臓器障害がなければベースラインは0点とみなす。','Organ dysfunction: acute rise in SOFA ≥ 2 from baseline in suspected infection. Baseline is assumed 0 if no known dysfunction.'),J('敗血症性ショック：十分な輸液をしても平均血圧 65 mmHg 以上を保つのに血管収縮薬が必要で、かつ乳酸値 > 2 mmol/L（18 mg/dL）。','Septic shock: vasopressors needed to keep MAP ≥ 65 mmHg despite adequate fluids, and lactate > 2 mmol/L (18 mg/dL).'),J('SOFA-2（2025年発表）は呼吸・循環などの基準を改訂した新版。ただし敗血症の定義と DPC 様式1（2026年度）は従来の SOFA のまま。このアプリも従来の SOFA で計算する。','SOFA-2 (2025) revised several thresholds, but the sepsis definition and Japanese DPC form 1 (FY2026) still use the original SOFA, as does this app.')].map(x=>`<li>${t(x)}</li>`).join('')}</ul></div><div class="item">${stepper('base',st.base,t(J('ベースライン SOFA','Baseline SOFA')),t(J('既知の臓器障害がなければ 0','0 if no known dysfunction')))}</div>`:''}${s.items.map(it=>itemHTML(k,it)).join('')}${k==='gcs'?`<div class="row"><button class="mini" data-gcs="sofa">→ ${t(J('SOFA 中枢神経に反映','Send to SOFA CNS'))}</button></div>`:''}</section><aside>${resultHTML(k)}</aside></div>`}
+ $('view').innerHTML=h+`<p class="foot">${t(UI.foot)}</p>`;
+ const a=document.querySelector('.tabs .on');if(a)a.scrollIntoView({block:'nearest',inline:'center'});
+ save();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){st.tab=b.dataset.tab;try{history.replaceState(null,'','#'+st.tab)}catch(_){}render();scrollTo({top:0});return}
+ if(b.dataset.go){st.tab=b.dataset.go;render();return}
+ if(b.id==='l-ja'||b.id==='l-en'){st.lang=b.id.slice(2);render();return}
+ if(b.dataset.k){const k=b.dataset.k;(st.sel[k]=st.sel[k]||{})[b.dataset.i]=+b.dataset.v;render();return}
+ if(b.dataset.gcs){const g=calc('gcs').s;if(b.dataset.gcs==='sofa'){(st.sel.sofa=st.sel.sofa||{}).cns=[15,13,10,6,0].findIndex(x=>g>=x)}else{(st.sel.qsofa=st.sel.qsofa||{}).gcs=g<15?1:0}st.tab=b.dataset.gcs;try{history.replaceState(null,'','#'+st.tab)}catch(_){}render();scrollTo({top:0});return}
+ if(b.dataset.copy){const c=b.dataset.copy;Promise.resolve().then(()=>navigator.clipboard.writeText(c)).then(()=>{b.textContent=t(J('コピーしました','Copied'))}).catch(()=>{b.textContent=c});return}
+ if(b.dataset.link!=null){(st.sel.sic=st.sel.sic||{}).sofa4=Math.min(+b.dataset.link,2);render();return}
+ if(b.dataset.c){st[b.dataset.c]=+b.dataset.v;render();return}
+ if(b.dataset.st){const id=b.dataset.st,step=id==='wt'?1:1;let v=(+st[id]||0)+(+b.dataset.d)*step;v=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(v,0),24);st[id]=v;render();return}
+ if(b.id==='reset'){st.sel[st.tab]={};if(st.tab==='sofa')st.base=0;render();return}
+ if(b.id==='more'){const r=$('res');r.classList.toggle('open');b.textContent=t(r.classList.contains('open')?UI.less:UI.more);return}
+});
+document.addEventListener('input',e=>{const id=e.target.id;if(id==='sbp'||id==='dbp'){st[id]=e.target.value.replace(/[^0-9.]/g,'');const o=$('mapout');if(o)o.textContent=mapTxt()}});
+document.addEventListener('change',e=>{const id=e.target.id;if(id==='sbp'||id==='dbp'){const m=mapv();if(m!=null){const c=sel('sofa','cv');if(c<=1)(st.sel.sofa=st.sel.sofa||{}).cv=m>=70?0:1}setTimeout(()=>{const a=document.activeElement&&document.activeElement.id;render();const el=a&&$(a);if(el&&el.tagName==='INPUT'){el.focus();try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}}},0);return}if(id==='wt'||id==='base'){let v=parseFloat(e.target.value);if(isNaN(v))v=id==='wt'?60:0;st[id]=id==='wt'?Math.min(Math.max(v,1),250):Math.min(Math.max(Math.round(v),0),24);render()}});
+const h=location.hash.slice(1);st.tab=TABS.some(x=>x[0]===h)?h:'jaam';
+render();
+}
+</script>
+</body>
+</html>
